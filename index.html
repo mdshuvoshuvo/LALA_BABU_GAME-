@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#071a35"><title>LALA BABU GAME</title>
+<link rel="shortcut icon" href="./img/Lala Babu Runner Game.png" type="image/x-icon">
+<style>
+:root{--gold:#ffd447;--cyan:#54e8ff;--pink:#ff5d9e}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071a35;font-family:system-ui,Segoe UI,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:absolute;inset:0;pointer-events:none;display:none}
+.pill{background:#071a35c9;border:1px solid #ffffff35;border-radius:16px;padding:8px 13px;font-weight:900;text-shadow:0 2px 4px #000}
+#top{position:absolute;top:env(safe-area-inset-top,12px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px}
+#bottomHint{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:12px;color:#eafaffaa}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(180deg,#071a3588,#071a35b8)}
+.panel{width:min(440px,100%);max-height:90vh;overflow:auto;text-align:center;padding:25px 22px 22px;border:2px solid #ffffff35;border-radius:28px;background:linear-gradient(145deg,#123d67f2,#101b43f5);box-shadow:0 20px 70px #0009}
+h1{font-size:clamp(34px,8vw,54px);line-height:.95;margin:4px 0 10px;color:var(--gold);letter-spacing:-2px;text-shadow:0 4px 0 #a64e14,0 8px 22px #0008}
+h2{margin:4px 0 12px;color:var(--gold)}p{color:#d6eaff;line-height:1.45}
+.btn{pointer-events:auto;display:block;width:100%;border:0;border-radius:16px;padding:14px;margin:10px 0;font-size:17px;font-weight:1000;color:#17213a;background:linear-gradient(180deg,#ffe979,#ffb52f);box-shadow:0 5px 0 #b86a17;cursor:pointer}
+.btn.secondary{background:linear-gradient(180deg,#72f2ff,#21a9dc);box-shadow:0 5px 0 #12648c}
+.btn.dark{background:#ffffff16;color:white;border:1px solid #ffffff35;box-shadow:none}
+.row{display:flex;gap:9px}.row .btn{flex:1}
+.small{font-size:12px;color:#b8d4ed}.hidden{display:none!important}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:1000;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none}
+#soundToggle{position:absolute;right:14px;bottom:14px;pointer-events:auto;border:1px solid #ffffff55;background:#071a35bb;color:white;border-radius:50%;width:44px;height:44px;font-size:18px}
+.shopItem{background:#ffffff12;border:1px solid #ffffff2b;border-radius:14px;padding:10px;margin:8px 0;text-align:left}
+.shopItem button{float:right;border:0;border-radius:9px;padding:7px 10px;font-weight:900;background:var(--gold)}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="top"><div class="pill">🏃 <span id="score">0</span></div><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">🏆 <span id="best">0</span></div></div>
+ <div id="toast"></div><div id="bottomHint">SWIPE ← → CHANGE LANE · ↑ JUMP · ↓ SLIDE</div>
+ <button id="soundToggle" aria-label="Toggle sound">🔊</button>
+</div>
+<div id="menu" class="overlay"><div class="panel">
+ <div style="font-size:42px">🌇 🏃‍♂️ 🪙</div><h1>LALA BABU<br>GAME</h1>
+ <p>Dash through a lively city! Dodge traffic, grab gold and power up your run.</p>
+ <button class="btn" id="play">▶ PLAY</button><div class="row"><button class="btn secondary" id="openShop">🛍 SHOP</button><button class="btn dark" id="openSettings">⚙ SETTINGS</button></div>
+ <p class="small">Original endless runner · Touch, swipe or use arrow keys</p>
+ </div></div>
+<div id="gameover" class="overlay hidden"><div class="panel"><div style="font-size:42px">💥</div><h2>RUN OVER!</h2><p>Score: <b id="finalScore">0</b> &nbsp; · &nbsp; Coins: <b id="finalCoins">0</b></p><p>Best run: <b id="finalBest">0</b></p><button class="btn" id="restart">↻ RUN AGAIN</button><button class="btn dark" id="home">⌂ MAIN MENU</button></div></div>
+<div id="shop" class="overlay hidden"><div class="panel"><h2>🛍 RUNNER SHOP</h2><p>Your coins: <b id="wallet">0</b></p><div id="shopItems"></div><button class="btn dark" id="closeShop">BACK</button></div></div>
+<div id="settings" class="overlay hidden"><div class="panel"><h2>⚙ SETTINGS</h2><p>Sound effects and music</p><button class="btn secondary" id="musicBtn">Music: ON</button><button class="btn secondary" id="sfxBtn">Sound effects: ON</button><p class="small">Swipe in any direction while running. Keyboard: arrows / WASD / space.</p><button class="btn dark" id="closeSettings">BACK</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x76c9ed); scene.fog=new THREE.Fog(0x76c9ed,38,145);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,220); camera.position.set(0,5.2,10.5); camera.lookAt(0,1,-7);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.8)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f5ff,0x3a4266,2));
+const sun=new THREE.DirectionalLight(0xfff1c2,2.2); sun.position.set(-8,16,7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+const mat=(color,roughness=.75,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const mats={road:mat(0x303d55),rail:mat(0xadb9c8,.35,.7),gold:mat(0xffc928,.28,.65),red:mat(0xff4c58),blue:mat(0x278dd8),cream:mat(0xffe4a3),dark:mat(0x202b42),green:mat(0x38b978),white:mat(0xffffff),window:mat(0x8ee7ff,.22,.2)};
+const box=(w,h,d,m,x=0,y=0,z=0)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;return o};
+const ground=box(18,.3,220,mats.road,0,-.3,-75);scene.add(ground);
+for(let x of [-2.8,0,2.8]){let rail=box(.08,.1,220,mats.rail,x,-.05,-75);scene.add(rail)}
+// sleeper strips create a long rhythmic track
+const sleepers=new THREE.Group();for(let i=0;i<55;i++){let s=box(8,.12,.22,mat(0x7d8796),0,-.08,-i*4);sleepers.add(s)}scene.add(sleepers);
+const laneX=[-2.8,0,2.8]; let player, lane=1, yVel=0, jumping=false, sliding=0, speed=17, distance=0, score=0, runCoins=0, wallet=+(localStorage.lbCoins||0), best=+(localStorage.lbBest||0), active=false, objects=[], buildings=[], spawnZ=-80, magnet=0, jet=0, mult=1, invuln=0;
+let selected=localStorage.lbSkin||'gold';
+const skins=[{id:'gold',name:'Golden Hoodie',price:0,color:0xffbd42},{id:'mint',name:'Mint Runner',price:120,color:0x4be0a3},{id:'berry',name:'Berry Dash',price:250,color:0xff5799},{id:'sky',name:'Sky Rider',price:400,color:0x58bfff}];
+let owned=JSON.parse(localStorage.lbOwned||'["gold"]');
+function makePlayer(){let g=new THREE.Group();const skin=skins.find(s=>s.id===selected)||skins[0];let body=box(.82,1.05,.5,mat(skin.color),0,1.25,0);g.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.39,20,16),mat(0xffc99f));head.position.y=2.08;head.castShadow=true;g.add(head);let hair=new THREE.Mesh(new THREE.SphereGeometry(.4,16,10,0,Math.PI*2,0,Math.PI*.48),mat(0x302038));hair.position.set(0,2.28,0);g.add(hair);let eyeM=mat(0x18243a);for(let x of [-.14,.14]){let e=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),eyeM);e.position.set(x,2.08,.34);g.add(e)}let leg1=box(.25,.65,.3,mat(0x273c72),-.23,.42,0),leg2=box(.25,.65,.3,mat(0x273c72),.23,.42,0);g.add(leg1,leg2);g.userData={body,leg1,leg2,head};return g}
+function resetPlayer(){if(player)scene.remove(player);player=makePlayer();player.position.set(0,0,2);scene.add(player);lane=1;yVel=0;jumping=false;sliding=0}
+resetPlayer();
+// skyline buildings and trees
+for(let i=0;i<34;i++){let side=i%2?1:-1, z=-i*7-10, h=4+Math.random()*12,w=2.4+Math.random()*2;let b=box(w,h,3,mat([0xefa66d,0x5e9fc5,0xd87886,0x8a9ac7,0x4aaf9c][i%5]),side*(7+Math.random()*4),h/2-.2,z);scene.add(b);buildings.push(b);for(let yy=1.2;yy<h-1;yy+=1.5)for(let xx=-w/2+.45;xx<w/2;xx+=.9){let win=box(.32,.45,.04,mats.window,b.position.x+xx,yy,z+1.53);scene.add(win);buildings.push(win)}}
+const cityProps=new THREE.Group();scene.add(cityProps);
+function obstacle(lane,z,type){let g=new THREE.Group();let x=laneX[lane];if(type==='barrier'){g.add(box(2,.75,.65,mats.red,0,.38,0),box(.12,1.2,.15,mats.cream,-.7,.65,0),box(.12,1.2,.15,mats.cream,.7,.65,0))}
+else if(type==='train'||type==='bus'){let m=type==='train'?mats.blue:mats.green;g.add(box(2.35,2.6,5,m,0,1.3,0));for(let xx of [-.75,-.25,.25,.75])g.add(box(.38,.7,.08,mats.window,xx,1.85,2.53));g.add(box(2.3,.18,.12,mats.cream,0,.55,2.56))}
+else if(type==='low'){g.add(box(2,.55,.6,mats.cream,0,1.75,0),box(.16,1.8,.2,mats.dark,-.85,.9,0),box(.16,1.8,.2,mats.dark,.85,.9,0))}
+g.position.set(x,0,z);scene.add(g);objects.push({mesh:g,type,lane,kind:'obstacle',hit:false})}
+function coin(l,z){let c=new THREE.Mesh(new THREE.TorusGeometry(.38,.13,10,22),mats.gold);c.rotation.y=Math.PI/2;c.position.set(laneX[l],1.25,z);scene.add(c);objects.push({mesh:c,kind:'coin',hit:false})}
+function power(l,z,type){let colors={magnet:0xff66b6,jet:0x54dfff,sneakers:0x8dff70,mult:0xffd447};let p=new THREE.Mesh(new THREE.OctahedronGeometry(.55),mat(colors[type],.3,.3));p.position.set(laneX[l],1.45,z);scene.add(p);objects.push({mesh:p,kind:'power',power:type,hit:false})}
+let patternCount=0;
+function spawnPattern(){let z=spawnZ;let l=Math.floor(Math.random()*3),r=Math.random();if(r<.45){obstacle(l,z,Math.random()<.5?'barrier':'low');for(let i=0;i<5;i++)coin((l+1)%3,z-5-i*2.3)}else if(r<.77){obstacle(l,z,Math.random()<.5?'train':'bus');let safe=(l+1+Math.floor(Math.random()*2))%3;for(let i=0;i<4;i++)coin(safe,z-4-i*2.3)}else{for(let i=0;i<7;i++)coin(l,z-i*2.4)}if(Math.random()<.14)power((l+1)%3,z-13,['magnet','jet','sneakers','mult'][Math.floor(Math.random()*4)]);spawnZ-=Math.max(17,31-speed*.35)}
+function removeObj(o){scene.remove(o.mesh);if(o.mesh.geometry && o.kind!=='obstacle')o.mesh.geometry.dispose()}
+let clock=new THREE.Clock(), spawnTimer=0, uiTimer=0, toastTimer=0;
+function showToast(t){let el=document.querySelector('#toast');el.textContent=t;toastTimer=1.4}
+function setHud(){document.querySelector('#score').textContent=Math.floor(score);document.querySelector('#coins').textContent=runCoins;document.querySelector('#best').textContent=best}
+function start(){document.querySelector('#menu').classList.add('hidden');document.querySelector('#gameover').classList.add('hidden');document.querySelector('#shop').classList.add('hidden');document.querySelector('#settings').classList.add('hidden');document.querySelector('#hud').style.display='block';objects.forEach(removeObj);objects=[];score=0;runCoins=0;distance=0;speed=17;spawnZ=-55;spawnTimer=0;magnet=jet=invuln=0;mult=1;active=true;resetPlayer();setHud();audioStart()}
+function endGame(){if(!active)return;active=false;best=Math.max(best,Math.floor(score));wallet+=runCoins;localStorage.lbBest=best;localStorage.lbCoins=wallet;document.querySelector('#hud').style.display='none';document.querySelector('#finalScore').textContent=Math.floor(score);document.querySelector('#finalCoins').textContent=runCoins;document.querySelector('#finalBest').textContent=best;document.querySelector('#gameover').classList.remove('hidden');audioStop()}
+function move(dir){if(!active)return;if(dir==='left')lane=Math.max(0,lane-1);if(dir==='right')lane=Math.min(2,lane+1);if(dir==='up'&&!jumping&&sliding<=0){jumping=true;yVel=10.5;sfx(520)}if(dir==='down'&&!jumping){sliding=.75;sfx(180)}}
+let touchStart=null;
+renderer.domElement.addEventListener('pointerdown',e=>{touchStart={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',e=>{if(!touchStart)return;let dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;touchStart=null;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;if(Math.abs(dx)>Math.abs(dy))move(dx>0?'right':'left');else move(dy<0?'up':'down')});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowleft','a'].includes(k))move('left');if(['arrowright','d'].includes(k))move('right');if(['arrowup','w',' '].includes(k))move('up');if(['arrowdown','s'].includes(k))move('down')});
+function collect(o){o.hit=true;if(o.kind==='coin'){runCoins+=mult;score+=10*mult;sfx(900)}else if(o.kind==='power'){if(o.power==='magnet')magnet=8;if(o.power==='jet')jet=6;if(o.power==='sneakers'){invuln=5;yVel=13;jumping=true}if(o.power==='mult')mult=2;showToast(({magnet:'🧲 MAGNET!',jet:'🚀 JETPACK!',sneakers:'👟 SUPER SNEAKERS!',mult:'✨ 2X COINS!'})[o.power]);sfx(1100)}removeObj(o)}
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);if(active){distance+=speed*dt;score+=speed*dt*.55;speed=Math.min(34,17+distance*.012);spawnTimer+=dt;if(spawnTimer>.78){spawnTimer=0;spawnPattern()}spawnZ+=speed*dt;
+ player.position.x=THREE.MathUtils.damp(player.position.x,laneX[lane],14,dt);
+ if(jumping){player.position.y+=yVel*dt;yVel-=26*dt;if(player.position.y<=0){player.position.y=0;jumping=false;yVel=0}}
+ if(sliding>0){sliding-=dt;player.scale.y=.52}else player.scale.y=1;
+ let t=performance.now()*.012;player.userData.leg1.rotation.x=Math.sin(t*2)*.7;player.userData.leg2.rotation.x=-Math.sin(t*2)*.7;player.position.z=2;
+ if(magnet>0)magnet-=dt;if(jet>0){jet-=dt;player.position.y=Math.max(player.position.y,1.2+Math.sin(t*4)*.15);if(jet<=0){player.position.y=0;jumping=false}}if(invuln>0)invuln-=dt;
+ for(let i=objects.length-1;i>=0;i--){let o=objects[i],m=o.mesh;m.position.z+=speed*dt;if(o.kind==='coin'||o.kind==='power')m.rotation.y+=dt*3;
+ let dx=Math.abs(m.position.x-player.position.x),dz=Math.abs(m.position.z-player.position.z);
+ if(!o.hit&&o.kind==='coin'&&((dx<1.9&&dz<1.6)||(magnet>0&&dz<12&&dx<8))){collect(o);objects.splice(i,1);continue}
+ if(!o.hit&&o.kind==='power'&&dx<1.5&&dz<1.7){collect(o);objects.splice(i,1);continue}
+ if(!o.hit&&o.kind==='obstacle'&&dx<1.35&&dz<1.55&&invuln<=0){let safe=(o.type==='barrier'&&player.position.y>.72)||(o.type==='low'&&sliding>0)||(player.position.y>2.05);if(!safe){endGame();break}}
+ if(m.position.z>12){removeObj(o);objects.splice(i,1)}
+ }
+ sleepers.position.z=(distance%4);buildings.forEach(b=>{if(b.position.z>18)b.position.z-=238});uiTimer+=dt;if(uiTimer>.08){uiTimer=0;setHud()}if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.querySelector('#toast').textContent=''}
+ }
+ camera.position.x=THREE.MathUtils.damp(camera.position.x,active?player.position.x*.22:0,3,dt);camera.lookAt(active?player.position.x*.12:0,1.1,-7);renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+document.querySelector('#play').onclick=start;document.querySelector('#restart').onclick=start;document.querySelector('#home').onclick=()=>{document.querySelector('#gameover').classList.add('hidden');document.querySelector('#menu').classList.remove('hidden');audioStop()};
+document.querySelector('#openShop').onclick=()=>{renderShop();document.querySelector('#shop').classList.remove('hidden')};document.querySelector('#closeShop').onclick=()=>document.querySelector('#shop').classList.add('hidden');
+document.querySelector('#openSettings').onclick=()=>document.querySelector('#settings').classList.remove('hidden');document.querySelector('#closeSettings').onclick=()=>document.querySelector('#settings').classList.add('hidden');
+function renderShop(){document.querySelector('#wallet').textContent=wallet;let el=document.querySelector('#shopItems');el.innerHTML='';skins.forEach(s=>{let ownedNow=owned.includes(s.id),d=document.createElement('div');d.className='shopItem';d.innerHTML=`<b style="color:#${s.color.toString(16)}">●</b> ${s.name}<button>${selected===s.id?'EQUIPPED':ownedNow?'EQUIP':'🪙 '+s.price}</button><div class="small">Original runner outfit</div>`;d.querySelector('button').onclick=()=>{if(!ownedNow&&wallet>=s.price){wallet-=s.price;owned.push(s.id);localStorage.lbCoins=wallet;localStorage.lbOwned=JSON.stringify(owned)}if(owned.includes(s.id)){selected=s.id;localStorage.lbSkin=selected;resetPlayer();renderShop()}};el.appendChild(d)})}
+let musicOn=true,sfxOn=true,audio=null,osc=null,musicTimer=null;
+function audioInit(){if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}
+function sfx(freq=440){if(!sfxOn)return;audioInit();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.07,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.13);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.14)}
+function audioStart(){if(!musicOn)return;audioInit();audioStop();let notes=[220,277,330,277,196,247,294,247],i=0;musicTimer=setInterval(()=>{if(!active||!musicOn)return;let o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=notes[i++%notes.length];g.gain.value=.018;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.16)},230)}
+function audioStop(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}}
+document.querySelector('#musicBtn').onclick=()=>{musicOn=!musicOn;document.querySelector('#musicBtn').textContent='Music: '+(musicOn?'ON':'OFF');if(musicOn&&active)audioStart();else audioStop()};
+document.querySelector('#sfxBtn').onclick=()=>{sfxOn=!sfxOn;document.querySelector('#sfxBtn').textContent='Sound effects: '+(sfxOn?'ON':'OFF')};
+document.querySelector('#soundToggle').onclick=()=>{musicOn=!musicOn;document.querySelector('#soundToggle').textContent=musicOn?'🔊':'🔇';if(musicOn&&active)audioStart();else audioStop()};
+</script>
+</body></html>
